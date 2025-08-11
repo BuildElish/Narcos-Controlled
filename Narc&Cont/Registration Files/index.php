@@ -1,7 +1,7 @@
 <?php
 session_start();
 
-// --- Database Configuration (UPDATE THESE WITH YOUR ACTUAL DETAILS) ---
+// --- Database Configuration ---
 $servername = "localhost";
 $username_db = "root";
 $password_db = "";
@@ -11,7 +11,7 @@ $dbname = "narc&contsubst";
 if (!isset($_SESSION['loggedin']) || $_SESSION['loggedin'] !== true) {
     $_SESSION['login_error'] = "Please log in to access the dashboard.";
     header("Location: signin.php");
-    exit(); // Always exit after a header redirect
+    exit();
 }
 
 // Get user info from session, providing default values to prevent errors
@@ -35,7 +35,6 @@ $add_record_text = "Add Records";
 $dashboard_intro = "Welcome to your dashboard. Please contact support if you have any questions.";
 $records_content = '';
 $table_name = null;
-$columns_to_display = null;
 
 // Check connection
 if ($conn->connect_error) {
@@ -48,29 +47,29 @@ if ($conn->connect_error) {
             $page_title = "Local Manufacturers Dashboard";
             $add_record_link = "add_record_local_manufacturers.php";
             $add_record_text = "Add Local Manufacturers Record";
-            $dashboard_intro = "Here you can view, edit, and add new records for locally manufactured controlled substances.";
+            $dashboard_intro = "Here you can view and add new records for locally manufactured Controlled Substances.";
             $table_name = "localmanufacturers";
             break;
         case 'community pharmacist':
             $page_title = "Community Pharmacist Dashboard";
             $add_record_link = "add_record_community_pharmacist.php";
             $add_record_text = "Add Community Pharmacist Record";
-            $dashboard_intro = "Here you can view, edit, and add new records for controlled substances dispensed at your pharmacy.";
+            $dashboard_intro = "Here you can view and add new records for Controlled Substances dispensed at your Pharmacy.";
             $table_name = "communitypharmacy";
             break;
         case 'distributors and wholesalers':
             $page_title = "Distributors & Wholesalers Dashboard";
             $add_record_link = "add_record_distributors_wholesalers.php";
             $add_record_text = "Add Distributor/Wholesaler Record";
-            $dashboard_intro = "Here you can view, edit, and add new records for controlled substances distributed or wholesaled.";
+            $dashboard_intro = "Here you can view and add new records for Controlled Substances Distributed or Wholesaled.";
             $table_name = "distributorswholesalers";
             break;
         case 'importers and local manufacturers':
             $page_title = "Importers & Local Manufacturers Dashboard";
             $add_record_link = "add_record_importers_and_local_manufacturers.php";
             $add_record_text = "Add Importer/Manufacturer Record";
-            $dashboard_intro = "Here you can view, edit, and add new records for controlled substances that you import and/or manufacture locally.";
-            $table_name = "importers_and_local_manufacturers";
+            $dashboard_intro = "Here you can view and add new records for Controlled Substances that you Import and/or Manufacture Locally.";
+            $table_name = "importerslocalmanufacturers";
             break;
         default:
             $records_content = '<p class="text-center text-gray-500">No records to display for this user category.</p>';
@@ -80,7 +79,7 @@ if ($conn->connect_error) {
     $records = [];
     // Only fetch records if a valid table_name was determined
     if ($table_name) {
-        // Fetch ALL records for the specific category; filtering will happen on the client-side with JavaScript
+        // SQL is now sorting by Date (newest first) again.
         $sql = "SELECT * FROM `$table_name` WHERE username = ? ORDER BY `Date` DESC";
 
         $stmt = $conn->prepare($sql);
@@ -101,18 +100,25 @@ if ($conn->connect_error) {
     if (!empty($records)) {
         $records_content .= '<div class="overflow-x-auto"><table class="min-w-full bg-white border border-gray-200 rounded-lg shadow-sm"><thead><tr class="bg-gray-100 text-left text-gray-600 uppercase text-sm leading-normal">';
         
+        // Add the new "S/N" header
+        $records_content .= '<th class="py-3 px-6 text-left">S/N</th>';
+        
         $headers = array_keys(reset($records));
         
         foreach ($headers as $header) {
-            if ($header === 'username') continue;
+            if ($header === 'S/N' || $header === 'username') continue;
             $records_content .= '<th class="py-3 px-6 text-left">' . htmlspecialchars($header) . '</th>';
         }
         $records_content .= '</tr></thead><tbody class="text-gray-600 text-sm font-light" id="records-table-body">';
 
+        // New serial number counter
+        $serial_number = 1;
         foreach ($records as $row) {
             $records_content .= '<tr class="border-b border-gray-200 hover:bg-gray-100">';
+            // Display the new serial number instead of the database S/N
+            $records_content .= '<td class="py-3 px-6 text-left whitespace-nowrap">' . $serial_number++ . '</td>';
             foreach ($row as $key => $value) {
-                if ($key === 'username') continue;
+                if ($key === 'S/N' || $key === 'username') continue;
                 $records_content .= '<td class="py-3 px-6 text-left whitespace-nowrap">' . htmlspecialchars($value) . '</td>';
             }
             $records_content .= '</tr>';
@@ -137,7 +143,6 @@ if (isset($conn) && $conn instanceof mysqli) {
     <title><?php echo htmlspecialchars($page_title); ?></title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Font Awesome for the dropdown icon -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <style>
         body {
