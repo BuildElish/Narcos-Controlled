@@ -1,11 +1,13 @@
 <?php
 session_start();
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
 
-// --- Database Configuration (UPDATE THESE WITH YOUR ACTUAL DETAILS) ---
+// --- Database Configuration ---
 $servername = "localhost";
 $username_db = "root";
 $password_db = "";
-$dbname = "narc&contsubst";
+$dbname = "narc&contsubst"; // ✅ kept as-is since other files depend on it
 
 // Initialize an error message variable
 $error_message = '';
@@ -13,7 +15,7 @@ $error_message = '';
 // Check if there's a login error message from a previous redirect
 if (isset($_SESSION['login_error'])) {
     $error_message = $_SESSION['login_error'];
-    unset($_SESSION['login_error']); // Clear the error after displaying
+    unset($_SESSION['login_error']); 
 }
 
 // --- Establish Database Connection ---
@@ -25,16 +27,14 @@ if ($conn->connect_error) {
     $error_message = "Database connection failed. Please try again later.";
 }
 
-// --- Process Form Submission (only if POST request) ---
+// --- Process Form Submission ---
 if ($_SERVER["REQUEST_METHOD"] == "POST" && $conn->connect_error === null) {
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
 
-    // Basic Validation
     if (empty($username) || empty($password)) {
         $error_message = "Please enter both username and password.";
     } else {
-        // Query the database for the user using a prepared statement
         $sql = "SELECT user_id, username, password_hash, category, role FROM users WHERE username = ?";
         $stmt = $conn->prepare($sql);
 
@@ -50,12 +50,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && $conn->connect_error === null) {
                 $row = $result->fetch_assoc();
                 $stored_password_hash = $row['password_hash'];
                 $user_category = strtolower($row['category']);
-                $user_role = strtolower($row['role'] ?? 'user'); // Get the role, default to 'user' if not set
+                $user_role = strtolower($row['role'] ?? 'user');
 
                 if (password_verify($password, $stored_password_hash)) {
-                    // Password is correct, user authenticated
-                    
-                    // Update last_login timestamp
                     $update_login_sql = "UPDATE users SET last_login = NOW() WHERE username = ?";
                     $update_stmt = $conn->prepare($update_login_sql);
                     if ($update_stmt !== false) {
@@ -64,40 +61,31 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && $conn->connect_error === null) {
                         $update_stmt->close();
                     }
 
-                    // Set session variables
                     $_SESSION['loggedin'] = true;
                     $_SESSION['username'] = $username;
                     $_SESSION['user_category'] = $user_category;
-                    $_SESSION['user_role'] = $user_role; // Store the user's role
+                    $_SESSION['user_role'] = $user_role;
 
-                    // --- START OF MODIFIED LOGIC ---
-                    // Redirect based on user role
+                    // Redirect based on role
                     if ($user_role === 'super_admin') {
                         header("Location: super_admin_dashboard.php"); 
                     } elseif ($user_role === 'admin') {
                         header("Location: admin_dashboard.php");
                     } else {
-                        // Redirect to a regular user dashboard, for example index.php
                         header("Location: index.php"); 
                     }
-                    exit(); // Ensure script stops after redirection
-                    // --- END OF MODIFIED LOGIC ---
-
+                    exit();
                 } else {
-                    // Incorrect password
                     $error_message = "Invalid username or password.";
                 }
             } else {
-                // User not found
                 $error_message = "Invalid username or password.";
             }
-            
             $stmt->close();
         }
     }
 }
 
-// Close database connection if it was opened
 if (isset($conn) && $conn instanceof mysqli) {
     $conn->close();
 }
